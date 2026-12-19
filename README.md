@@ -13,3 +13,5 @@
 | ARGUS · IRIS | 웹캠 시선 추적으로 읽기 패턴을 기록하는 독서 도구 (카메라 영상은 저장하지 않음) | [열기](https://joon3203.github.io/web-playground/argus-iris/) |
 
 각 폴더의 `index.html` 하나가 전부다.
+
+[전체 프로젝트 소스 검색](https://joon3203.github.io/web-playground/archive/)
