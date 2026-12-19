@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>역사상 주요 전쟁 타임라인 지도</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: #12161f;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* 상단 타이틀 영역 */
+        .header-area {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 34px;
+            color: #ff4d4d;
+            text-shadow: 0 0 10px rgba(255,77,77,0.3);
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 22px;
+            color: #ccc;
+            font-weight: normal;
+        }
+
+        /* 메인 정렬 컨테이너 (위에서 아래로 수직 배치) */
+        .main-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* 지도 감싸는 상자 */
+        .map-wrapper {
+            position: relative;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 2px solid #2c3e50;
+        }
+
+        #warMap {
+            background-color: #0f141c; /* 바다 색상 */
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* ------------------------------------------------ */
+        /* 하단 컨트롤러 영역 (화살표 버튼을 지도 밑 중앙으로 배치) */
+        /* ------------------------------------------------ */
+        .control-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            background-color: #1f2736;
+            padding: 12px 30px;
+            border-radius: 50px;
+            border: 1px solid #3b4f66;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+        }
+
+        .nav-btn {
+            background-color: #2c3e50;
+            color: #fff;
+            border: none;
+            font-size: 22px;
+            width: 55px;
+            height: 55px;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: all 0.2s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            background-color: #ff4d4d;
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(255,77,77,0.5);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+
+        /* 현재 진행 단계 표시 (예: 1 / 10) */
+        .page-indicator {
+            font-size: 18px;
+            font-weight: bold;
+            color: #aaa;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        /* 툴팁 스타일 */
+        .tooltip {
+            position: absolute;
+            background-color: rgba(15, 20, 28, 0.95);
+            color: #fff;
+            border: 1px solid #ff4d4d;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.4;
+            display: none;
+            pointer-events: none;
+            transform: translate(-50%, -130%);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+            z-index: 10;
+        }
+
+        .tooltip-title {
+            font-weight: bold;
+            color: #ff4d4d;
+            margin-bottom: 4px;
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-area">
+        <h1 id="yearTitle">로딩 중...</h1>
+        <h2 id="warTitle">로딩 중...</h2>
+    </div>
+    
+    <div class="main-layout">
+        <div class="map-wrapper">
+            <canvas id="warMap" width="950" height="520"></canvas>
+            <div id="tooltip" class="tooltip">
+                <div id="tipTitle" class="tooltip-title"></div>
+                <div id="tipDesc"></div>
+            </div>
+        </div>
+        
+        <div class="control-panel">
+            <button id="prevBtn" class="nav-btn" onclick="changeYear(-1)">◀</button>
+            <div id="pageIndicator" class="page-indicator">1 / 10</div>
+            <button id="nextBtn" class="nav-btn" onclick="changeYear(1)">▶</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('warMap');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+        const tipTitle = document.getElementById('tipTitle');
+        const tipDesc = document.getElementById('tipDesc');
+        const yearTitle = document.getElementById('yearTitle');
+        const warTitle = document.getElementById('warTitle');
+        const pageIndicator = document.getElementById('pageIndicator');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        // 내장형 대륙 좌표 데이터
+        const continents = [
+            [[120,110], [270,90], [320,160], [270,260], [220,240], [190,290], [180,250], [120,190]], // 북미
+            [[220,300], [270,310], [300,360], [270,470], [240,490], [230,410]], // 남미
+            [[450,260], [510,240], [560,280], [540,360], [500,450], [470,360], [420,310]], // 아프리카
+            [[410,190], [480,110], [630,90], [790,110], [860,160], [840,230], [790,260], [740,220], [690,290], [610,290], [580,250], [510,250], [460,220]], // 유라시아
+            [[740,370], [800,360], [820,410], [760,430]] // 오세아니아
+        ];
+
+        // 역사적 순서대로 나열된 전쟁 데이터
+        const warTimeline = [
+            {
+                year: "기원전 1274년",
+                warName: "카데시 전투",
+                battles: [{ name: "카데시 전투", desc: "히타이트와 이집트 제국의 충돌, 인류 최초의 평화조약 체결", x: 520, y: 215, radius: 15 }]
+            },
+            {
+                year: "기원전 480년",
+                warName: "페르시아 전쟁",
+                battles: [{ name: "살라미스 해전", desc: "그리스 연합군이 페르시아 대군을 해전으로 정면 격파", x: 495, y: 195, radius: 15 }]
+            },
+            {
+                year: "기원전 216년",
+                warName: "포에니 전쟁",
+                battles: [{ name: "칸나에 전투", desc: "한니발 바르카의 천재적인 망치와 모조 전술로 로마군 괴멸", x: 475, y: 190, radius: 15 }]
+            },
+            {
+                year: "서기 208년",
+                warName: "삼국지 삼국정립",
+                battles: [{ name: "적벽대전", desc: "손권·유비 연합군이 조조의 십만 대군을 화공으로 격파", x: 745, y: 210, radius: 15 }]
+            },
+            {
+                year: "서기 1099년",
+                warName: "십자군 전쟁",
+                battles: [{ name: "예루살렘 공방전", desc: "제1차 십자군이 이슬람 세력으로부터 예루살렘을 함락", x: 525, y: 210, radius: 15 }]
+            },
+            {
+                year: "서기 1592년",
+                warName: "임진왜란",
+                battles: [{ name: "한산도 대첩", desc: "이순신 장군의 독창적인 학익진 전술로 왜 수군 본대를 격멸", x: 775, y: 195, radius: 14 }]
+            },
+            {
+                year: "서기 1815년",
+                warName: "나폴레옹 전쟁",
+                battles: [{ name: "워털루 전투", desc: "영국·프로이센 연합군에 의한 나폴레옹의 최종 패배와 유배", x: 455, y: 165, radius: 15 }]
+            },
+            {
+                year: "서기 1914년",
+                warName: "제1차 세계대전",
+                battles: [
+                    { name: "마른 전투", desc: "독일군의 프랑스 진격을 극적으로 저지한 참호전의 서막", x: 450, y: 168, radius: 13 },
+                    { name: "탄넨베르크 전투", desc: "독일군이 고립된 러시아 제국군을 섬멸한 동부전선 최대 격전", x: 485, y: 158, radius: 13 }
+                ]
+            },
+            {
+                year: "서기 1939년 ~ 1945년",
+                warName: "제2차 세계대전",
+                battles: [
+                    { name: "노르망디 상륙작전", desc: "연합군의 역사상 최대 상륙 작전, 서유럽 해방의 발판", x: 443, y: 166, radius: 13 },
+                    { name: "미드웨이 해전", desc: "미국 해군이 일본 정보망을 간파하고 태평양 주도권을 빼앗은 전투", x: 910, y: 210, radius: 13 },
+                    { name: "스탈린그라드 전투", desc: "독소전쟁의 거대한 분수령이자 역사상 가장 파괴적이었던 격전", x: 535, y: 150, radius: 14 }
+                ]
+            },
+            {
+                year: "서기 1950년",
+                warName: "6·25 전쟁 (한국전쟁)",
+                battles: [{ name: "인천상륙작전", desc: "유엔군이 허리를 찔러 북한군의 보급로를 끊고 전세를 역전시킨 작전", x: 771, y: 192, radius: 12 }]
+            }
+        ];
+
+        let currentIndex = 0;
+
+        // 실행
+        draw();
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 1. 대륙 그리기
+            ctx.fillStyle = "#222d3d"; 
+            ctx.strokeStyle = "#17202aㄴ";
+            ctx.lineWidth = 2;
+
+            continents.forEach(poly => {
+                ctx.beginPath();
+                ctx.moveTo(poly[0][0], poly[0][1]);
+                for (let i = 1; i < poly.length; i++) {
+                    ctx.lineTo(poly[i][0], poly[i][1]);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // 2. 상단 텍스트 정보 반영
+            const currentData = warTimeline[currentIndex];
+            yearTitle.innerText = currentData.year;
+            warTitle.innerText = currentData.warName;
+            
+            // 3. 하단 페이지 번호 표시 (예: 1 / 10)
+            pageIndicator.innerText = `${currentIndex + 1} / ${warTimeline.length}`;
+            
+            // 4. 격전지 원 그리기
+            currentData.battles.forEach(battle => {
+                ctx.beginPath();
+                ctx.arc(battle.x, battle.y, battle.radius + 5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 77, 77, 0.15)';
+                ctx.fill();
+                ctx.closePath();
+
+                ctx.beginPath();
+                ctx.arc(battle.x, battle.y, battle.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 77, 77, 0.75)';
+                ctx.fill();
+                ctx.strokeStyle = '#ff4d4d';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.closePath();
+            });
+
+            // 5. 버튼 활성화/비활성화 처리
+            prevBtn.disabled = (currentIndex === 0);
+            nextBtn.disabled = (currentIndex === warTimeline.length - 1);
+        }
+
+        // 버튼 클릭 함수
+        function changeYear(direction) {
+            currentIndex += direction;
+            
+            if (currentIndex < 0) currentIndex = 0;
+            if (currentIndex >= warTimeline.length) currentIndex = warTimeline.length - 1;
+            
+            draw();
+            tooltip.style.display = 'none'; 
+        }
+
+        // 마우스 감지
+        canvas.addEventListener('mousemove', function(e) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+            const mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+            
+            let hoveredBattle = null;
+            const currentBattles = warTimeline[currentIndex].battles;
+
+            for (let battle of currentBattles) {
+                const dist = Math.sqrt((mouseX - battle.x)**2 + (mouseY - battle.y)**2);
+                if (dist <= battle.radius + 5) {
+                    hoveredBattle = battle;
+                    break;
+                }
+            }
+
+            if (hoveredBattle) {
+                tooltip.style.display = 'block';
+                tipTitle.innerText = hoveredBattle.name;
+                tipDesc.innerText = hoveredBattle.desc;
+                
+                tooltip.style.left = `${e.clientX - rect.left}px`;
+                tooltip.style.top = `${e.clientY - rect.top}px`;
+            } else {
+                tooltip.style.display = 'none';
+            }
+        });
+
+        canvas.addEventListener('mouseleave', function() {
+            tooltip.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
